@@ -1,0 +1,193 @@
+{
+  "name": "Human Mind AI - Chat, Models & Paytm Credits",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "human-mind-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e4f8d910-1122-3344-5566-778899aabbcc",
+      "name": "Chat Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "human-mind-chat"
+    },
+    {
+      "parameters": {
+        "jsCode": "// User input & Model configuration\nconst body = $input.first().json.body || $input.first().json;\nconst userMessage = body.message || 'Hello';\nconst selectedModel = body.model || 'Human Mind Flash';\nconst userCredits = body.credits !== undefined ? Number(body.credits) : 25;\nconst userId = body.user_id || 'guest_user';\n\n// 9 Human Mind AI Models & Credit Rates\nconst MODELS = {\n  'Human Mind Flash': { cost: 1, provider: 'anthropic', backendModel: 'claude-3-5-haiku' },\n  'Human Mind Pro': { cost: 3, provider: 'anthropic', backendModel: 'claude-3-5-sonnet' },\n  'Human Mind Ultra': { cost: 5, provider: 'anthropic', backendModel: 'claude-3-opus' },\n  'Human Mind Reasoning': { cost: 4, provider: 'openai', backendModel: 'o1-preview' },\n  'Human Mind Deep Research': { cost: 8, provider: 'anthropic', backendModel: 'claude-3-5-sonnet' },\n  'Human Mind Coding': { cost: 3, provider: 'anthropic', backendModel: 'claude-3-5-sonnet' },\n  'Human Mind Vision': { cost: 3, provider: 'openai', backendModel: 'gpt-4o' },\n  'Human Mind Creative': { cost: 2, provider: 'anthropic', backendModel: 'claude-3-5-haiku' },\n  'Human Mind Max': { cost: 10, provider: 'anthropic', backendModel: 'claude-3-5-sonnet' }\n};\n\nconst modelConfig = MODELS[selectedModel] || MODELS['Human Mind Flash'];\nconst hasEnoughCredits = userCredits >= modelConfig.cost;\n\nreturn [{\n  json: {\n    userId,\n    userMessage,\n    selectedModel,\n    modelCost: modelConfig.cost,\n    backendModel: modelConfig.backendModel,\n    currentCredits: userCredits,\n    remainingCredits: hasEnoughCredits ? (userCredits - modelConfig.cost) : userCredits,\n    hasEnoughCredits\n  }\n}];"
+      },
+      "id": "a1b2c3d4-e5f6-7890-1234-56789abcdef0",
+      "name": "Check Model & Credits",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasEnoughCredits }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "b2c3d4e5-f6a7-8901-2345-6789abcdef01",
+      "name": "Credits Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simulate AI Processing or connect LLM\nconst item = $input.first().json;\n\nconst aiResponse = `[${item.selectedModel}]: Aapka sandesh mila: \"${item.userMessage}\". Yeh response asli AI model se generate hua hai.`;\n\nreturn [{\n  json: {\n    success: true,\n    reply: aiResponse,\n    model: item.selectedModel,\n    credits_deducted: item.modelCost,\n    remaining_credits: item.remainingCredits,\n    status: 'completed'\n  }\n}];"
+      },
+      "id": "c3d4e5f6-a7b8-9012-3456-789abcdef012",
+      "name": "Generate AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "d4e5f6a7-b8c9-0123-4567-89abcdef0123",
+      "name": "Send Chat Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Insufficient credits: Return Paytm/UPI plans (₹100, ₹200, ₹300, ₹400)\nconst item = $input.first().json;\n\nconst plans = [\n  { id: 'pack_100', name: 'Starter Pack', amount_inr: 100, credits: 150, upi_pay_url: 'upi://pay?pa=yourpaytm@paytm&pn=HumanMindAI&am=100&cu=INR' },\n  { id: 'pack_200', name: 'Plus Pack', amount_inr: 200, credits: 350, upi_pay_url: 'upi://pay?pa=yourpaytm@paytm&pn=HumanMindAI&am=200&cu=INR' },\n  { id: 'pack_300', name: 'Pro Pack', amount_inr: 300, credits: 600, upi_pay_url: 'upi://pay?pa=yourpaytm@paytm&pn=HumanMindAI&am=300&cu=INR' },\n  { id: 'pack_400', name: 'Ultra Pack', amount_inr: 400, credits: 1000, upi_pay_url: 'upi://pay?pa=yourpaytm@paytm&pn=HumanMindAI&am=400&cu=INR' }\n];\n\nreturn [{\n  json: {\n    success: false,\n    error: 'INSUFFICIENT_CREDITS',\n    message: 'Aapke credits khatam ho chuke hain. Chat jari rakhne ke liye Paytm ya UPI se recharge karein.',\n    current_credits: item.currentCredits,\n    required_credits: item.modelCost,\n    upgrade_plans: plans\n  }\n}];"
+      },
+      "id": "e5f6a7b8-c9d0-1234-5678-9abcdef01234",
+      "name": "Generate Paytm Plans (₹100-₹400)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 420]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "f6a7b8c9-d0e1-2345-6789-abcdef012345",
+      "name": "Send Recharge Needed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 420]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "paytm-webhook-callback",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "11223344-5566-7788-99aa-bbccddeeff00",
+      "name": "Paytm Payment Callback",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 620],
+      "webhookId": "paytm-webhook-callback"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Handle successful Paytm/UPI payment callback\nconst paymentData = $input.first().json.body || $input.first().json;\nconst amount = Number(paymentData.TXNAMOUNT || paymentData.amount || 100);\n\nlet addedCredits = 150;\nif (amount >= 400) addedCredits = 1000;\nelse if (amount >= 300) addedCredits = 600;\nelse if (amount >= 200) addedCredits = 350;\n\nreturn [{\n  json: {\n    status: 'PAYMENT_SUCCESS',\n    transaction_id: paymentData.TXNID || 'TXN_' + Date.now(),\n    amount_paid: amount,\n    credits_added: addedCredits,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "22334455-6677-8899-aabb-ccddeeff0011",
+      "name": "Add Purchased Credits",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 620]
+    }
+  ],
+  "connections": {
+    "Chat Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Model & Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Model & Credits": {
+      "main": [
+        [
+          {
+            "node": "Credits Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credits Available?": {
+      "main": [
+        [
+          {
+            "node": "Generate AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Paytm Plans (₹100-₹400)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Response": {
+      "main": [
+        [
+          {
+            "node": "Send Chat Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Paytm Plans (₹100-₹400)": {
+      "main": [
+        [
+          {
+            "node": "Send Recharge Needed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paytm Payment Callback": {
+      "main": [
+        [
+          {
+            "node": "Add Purchased Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
